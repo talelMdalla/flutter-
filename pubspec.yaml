@@ -1,0 +1,73 @@
+name: khedma_tn
+description: Plateforme de services à domicile en Tunisie - Application mobile et web hybride avec Flutter.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+  flutter: ">=3.10.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # UI et Thèmes
+  cupertino_icons: ^1.0.6
+  google_fonts: ^6.3.3  # ✅ Upgradé de 6.3.2 à 6.3.3 (latest)
+  flutter_svg: ^2.0.10+1
+  
+  # Navigation
+  go_router: ^17.0.1  # ✅ Upgradé de 14.8.1 à 17.0.1 (latest stable)
+  
+  # State Management
+  provider: ^6.1.2
+  
+  # Icons
+  font_awesome_flutter: ^10.7.0
+  
+  # Location et Géolocalisation
+  geolocator: ^14.0.2  # ✅ Upgradé de 12.0.0 à 14.0.2 (latest)
+  geocoding: ^4.0.0  # ✅ Upgradé de 3.0.0 à 4.0.0 (latest)
+  
+  # Images et Cache
+  cached_network_image: ^3.3.1
+  image_picker: ^1.0.7  # Support mobile (compatible avec image_picker_web)
+  image_picker_web: ^4.0.0  # ✅ Support web pour image_picker (drag-drop/file input)
+  
+  # URL Launcher (appels téléphoniques, liens)
+  url_launcher: ^6.3.0
+  
+  # Permissions (accès téléphone/galerie/caméra)
+  permission_handler: ^12.0.1  # ✅ Upgradé de 11.4.0 à 12.0.1 (latest)
+  
+  # HTTP pour API backend
+  http: ^1.2.1
+  
+  # Stockage local (JWT token)
+  shared_preferences: ^2.5.4  # ✅ Upgradé de 2.5.3 à 2.5.4 (latest)
+  
+  # Support Web (optionnel pour responsive)
+  responsive_builder: ^0.7.0  # Pour layouts adaptatifs mobile/web
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0  # ✅ Upgradé de 4.0.0 à 6.0.0 (latest)
+  flutter_launcher_icons: ^0.14.4  # ✅ Upgradé de 0.13.1 à 0.14.4 (latest)
+
+flutter:
+  uses-material-design: true
+  
+  assets:
+    - assets/images/
+    - assets/images/version2.jpg  # Photo pour réservations
+    - assets/icons/
+
+# Configuration pour flutter_launcher_icons (génère icons depuis une image unique)
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icons/app_icon.png"
+  min_sdk_android: 21  # Support Android récent
+  adaptive_icon_background: "#FFFFFF"  # Fond icon adaptatif
+  adaptive_icon_foreground: "assets/icons/app_icon.png"
