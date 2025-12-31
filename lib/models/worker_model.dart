@@ -1,15 +1,17 @@
+// lib/models/worker_model.dart (modifié, ajoute averageRating = rating, reviewCount pour affichage "X/5 (Y avis)")
+
 import '../models/user_model.dart';
 
 class WorkerModel {
   final bool isAvailable;
   final String? dateNaissance;
-  final double rating;
+  final double averageRating; // ✅ Rating moyen (étoiles 0-5)
   final String description;
   final double pricePerHour;
   final String nom;
   final List<String> skills;
   final String phone;
-  final int reviewCount;
+  final int reviewCount; // ✅ Nombre total d'avis
   final String governorate;
   final String location;
   final String id;
@@ -17,12 +19,12 @@ class WorkerModel {
   final String prenom;
   final UserModel user;
   final String email;
-  final String? profileImage; // ✅ Chemin photo de l'user (de backend JSON)
+  final String? profileImage; // Chemin photo de l'user (de backend JSON)
 
   WorkerModel({
     required this.isAvailable,
     this.dateNaissance,
-    required this.rating,
+    required this.averageRating,
     required this.description,
     required this.pricePerHour,
     required this.nom,
@@ -36,13 +38,17 @@ class WorkerModel {
     required this.prenom,
     required this.user,
     required this.email,
-    this.profileImage, // ✅ Nouveau
+    this.profileImage,
   });
+
+  // Getter pour affichage "Note moyenne : X/5 (Y avis)"
+  String get ratingDisplay =>
+      '${averageRating.toStringAsFixed(1)}/5 (${reviewCount} avis)';
 
   Map<String, dynamic> toJson() => {
         'isAvailable': isAvailable,
         'dateNaissance': dateNaissance,
-        'rating': rating,
+        'averageRating': averageRating,
         'description': description,
         'pricePerHour': pricePerHour,
         'nom': nom,
@@ -56,13 +62,14 @@ class WorkerModel {
         'prenom': prenom,
         'user': user.toJson(),
         'email': email,
-        'profileImage': profileImage, // ✅ Nouveau
+        'profileImage': profileImage,
       };
 
   factory WorkerModel.fromJson(Map<String, dynamic> json) => WorkerModel(
         isAvailable: json['isAvailable'] ?? false,
         dateNaissance: json['dateNaissance'],
-        rating: (json['rating'] ?? 0.0).toDouble(),
+        averageRating: (json['averageRating'] ?? json['rating'] ?? 0.0)
+            .toDouble(), // ✅ Prend averageRating ou rating legacy
         description: json['description'] ?? '',
         pricePerHour: (json['pricePerHour'] ?? 0.0).toDouble(),
         nom: json['nom'] ?? '',
@@ -76,8 +83,7 @@ class WorkerModel {
         prenom: json['prenom'] ?? '',
         user: UserModel.fromJson(json['user'] ?? {}),
         email: json['email'] ?? '',
-        profileImage: json['user']?['profileImage'] ??
-            json[
-                'profileImage'], // ✅ Fix renforcé : Prend de user ou direct, null-safe
+        profileImage:
+            json['user']?['profileImage'] ?? json['profileImage'], // Null-safe
       );
 }

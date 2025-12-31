@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../utils/colors.dart';
 import '../models/worker_model.dart';
+import '../utils/colors.dart';
+import '../services/api_service.dart';
 
 class WorkerCard extends StatelessWidget {
   final WorkerModel worker;
@@ -14,38 +15,57 @@ class WorkerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              // Avatar (photo si disponible, sinon lettre)
-              CircleAvatar(
-                radius: 30,
-                backgroundImage: (worker.profileImage != null &&
-                        worker.profileImage!.isNotEmpty)
-                    ? NetworkImage(
-                        'http://192.168.1.156:8080${worker.profileImage}') // ✅ Photo backend
-                    : null,
-                backgroundColor: AppColors.primary.withOpacity(0.1),
-                child: (worker.profileImage == null ||
-                        worker.profileImage!.isEmpty)
-                    ? Text(
-                        worker.nom.isNotEmpty
-                            ? worker.nom[0].toUpperCase()
-                            : 'W',
-                        style: const TextStyle(
+              // Photo de profil (backend image si fournie)
+              Builder(builder: (context) {
+                ImageProvider? avatarImage;
+                final imgPath = worker.profileImage ?? worker.user.profileImage;
+                if (imgPath != null && imgPath.isNotEmpty) {
+                  final base = ApiService.baseUrl.replaceFirst('/api', '');
+                  final url =
+                      imgPath.startsWith('http') ? imgPath : '$base$imgPath';
+                  avatarImage = NetworkImage(url);
+                }
+
+                return CircleAvatar(
+                  radius: 35,
+                  backgroundColor: AppColors.primary.withOpacity(0.1),
+                  backgroundImage: avatarImage,
+                  child: avatarImage == null
+                      ? Text(
+                          worker.nom.isNotEmpty
+                              ? worker.nom[0].toUpperCase()
+                              : 'W',
+                          style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.primary),
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 12),
+                            color: AppColors.primary,
+                          ),
+                        )
+                      : null,
+                );
+              }),
+              const SizedBox(width: 16),
+
+              // Informations
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,58 +76,74 @@ class WorkerCard extends StatelessWidget {
                           child: Text(
                             '${worker.prenom} ${worker.nom}',
                             style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.bold),
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textDark,
+                            ),
                           ),
                         ),
                         if (worker.isAvailable)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.green,
-                              borderRadius: BorderRadius.circular(12),
+                              horizontal: 8,
+                              vertical: 4,
                             ),
-                            child: const Text('Disponible',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold)),
+                            decoration: BoxDecoration(
+                              color: AppColors.success.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'Disponible',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: AppColors.success,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                       ],
                     ),
+                    const SizedBox(height: 4),
                     Text(
                       worker.category,
-                      style:
-                          TextStyle(fontSize: 14, color: AppColors.textLight),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textLight,
+                      ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
-                        ...List.generate(
-                            5,
-                            (index) => Icon(
-                                  index < worker.rating.floor()
-                                      ? Icons.star
-                                      : Icons.star_border,
-                                  color: AppColors.star,
-                                  size: 16,
-                                )),
+                        const Icon(
+                          Icons.location_on,
+                          size: 14,
+                          color: AppColors.textLight,
+                        ),
                         const SizedBox(width: 4),
                         Text(
-                          '${worker.rating.toStringAsFixed(1)} (${worker.reviewCount} avis)',
-                          style: TextStyle(
-                              fontSize: 12, color: AppColors.textLight),
+                          worker.governorate,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textLight,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        const Icon(
+                          Icons.star,
+                          size: 14,
+                          color: AppColors.star,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${worker.averageRating} (${worker.reviewCount})', // ✅ Fix : averageRating au lieu de rating
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textLight,
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${worker.pricePerHour.toStringAsFixed(0)} DT/h',
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary),
-                    ),
+                    // ✅ Supprimé : Ligne prix horaire '${worker.pricePerHour} DT/heure'
                   ],
                 ),
               ),

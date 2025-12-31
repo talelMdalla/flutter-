@@ -7,21 +7,17 @@ import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 import '../models/worker_model.dart';
 import '../models/booking_model.dart';
-import '../models/message_model.dart'; // ✅ Nouveau import
-import '../models/publication_model.dart'; // ✅ Nouveau import
-import '../models/application_model.dart'; // ✅ Nouveau import
-import '../models/comment_model.dart'; // ✅ Nouveau import pour commentaires
+import '../models/message_model.dart';
+import '../models/publication_model.dart';
+import '../models/application_model.dart';
+import '../models/comment_model.dart';
+import '../models/review_model.dart';
 
 class ApiService {
   static const String baseUrl = kIsWeb
-      ? 'http://192.168.100.137:8080/api' // Dev localhost (ajuste CORS backend)
-      : 'http://192.168.100.137:8080/api'; // Mobile même
-  // Ton IP PC (màj si changé)
+      ? 'http://192.168.100.137:8080/api'
+      : 'http://192.168.100.137:8080/api';
 
-  // Retourne l'URL complète pour un fichier renvoyé par le backend.
-  // Le backend peut renvoyer "/uploads/xxx.jpg" (sans /api) ;
-  // cette méthode retire le suffixe '/api' de `baseUrl` si présent
-  // et construit l'URL correcte.
   static String fileUrl(String? path) {
     if (path == null || path.isEmpty) return '';
     if (path.startsWith('http')) return path;
@@ -33,23 +29,18 @@ class ApiService {
     }
   }
 
-  // Stocke le token JWT
   static Future<void> _saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('jwt_token', token);
   }
 
-  // Récupère le token
   static Future<String?> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('jwt_token');
   }
 
-  // Headers avec token
   static Future<Map<String, String>> _getHeaders({bool auth = true}) async {
-    final headers = {
-      'Content-Type': 'application/json'
-    }; // ✅ Fix : Toujours JSON pour éviter 415
+    final headers = {'Content-Type': 'application/json'};
     if (auth) {
       final token = await _getToken();
       if (token != null) headers['Authorization'] = 'Bearer $token';
@@ -57,21 +48,17 @@ class ApiService {
     return headers;
   }
 
-  // Register (inchangé)
   static Future<Map<String, dynamic>> register(UserModel user) async {
     try {
       final headers = await _getHeaders(auth: false);
       print('Debug register: JSON = ${jsonEncode(user.toJson())}');
-
       final response = await http.post(
         Uri.parse('$baseUrl/auth/register'),
         headers: headers,
         body: jsonEncode(user.toJson()),
       );
-
       print(
           'Debug register: Status = ${response.statusCode}, Body = ${response.body}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         await _saveToken(data['token']);
@@ -82,7 +69,6 @@ class ApiService {
             : {'message': 'Erreur serveur'};
         final message =
             errorBody['message'] ?? 'Erreur: ${response.statusCode}';
-        // ✅ Gestion duplicate email
         if (message.contains(
             'duplicate key value violates unique constraint "users_email_key"')) {
           return {
@@ -98,22 +84,18 @@ class ApiService {
     }
   }
 
-  // Login (inchangé)
   static Future<Map<String, dynamic>> login(
       String email, String password) async {
     try {
       final headers = await _getHeaders(auth: false);
       print('Debug login: Email = $email');
-
       final response = await http.post(
         Uri.parse('$baseUrl/auth/login'),
         headers: headers,
         body: jsonEncode({'email': email, 'password': password}),
       );
-
       print(
           'Debug login: Status = ${response.statusCode}, Body = ${response.body}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         await _saveToken(data['token']);
@@ -133,7 +115,6 @@ class ApiService {
     }
   }
 
-  // Liste workers par catégorie (inchangé)
   static Future<List<WorkerModel>> getWorkersByCategory(String category) async {
     try {
       final headers = await _getHeaders(auth: false);
@@ -141,9 +122,7 @@ class ApiService {
         Uri.parse('$baseUrl/workers/category/$category'),
         headers: headers,
       );
-
       print('Debug workers category: Status = ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         return data.map((json) => WorkerModel.fromJson(json)).toList();
@@ -156,7 +135,6 @@ class ApiService {
     }
   }
 
-  // Search workers par catégorie + région (inchangé)
   static Future<List<WorkerModel>> searchWorkers(
       String category, String governorate) async {
     try {
@@ -166,10 +144,8 @@ class ApiService {
             '$baseUrl/workers/search?category=$category&governorate=$governorate'),
         headers: headers,
       );
-
       print(
           'Debug search workers: Status = ${response.statusCode}, Body = ${response.body}');
-
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         return data.map((json) => WorkerModel.fromJson(json)).toList();
@@ -182,7 +158,6 @@ class ApiService {
     }
   }
 
-  // Détails worker (inchangé)
   static Future<WorkerModel> getWorkerById(String id) async {
     try {
       final headers = await _getHeaders(auth: false);
@@ -190,7 +165,6 @@ class ApiService {
         Uri.parse('$baseUrl/workers/$id'),
         headers: headers,
       );
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return WorkerModel.fromJson(data);
@@ -202,13 +176,11 @@ class ApiService {
     }
   }
 
-  // Créer booking (inchangé)
   static Future<Map<String, dynamic>> createBooking(
       BookingModel booking) async {
     try {
       final token = await _getToken();
       if (token == null) return {'success': false, 'message': 'Reconnecte-toi'};
-
       final headers = {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token'
@@ -218,10 +190,8 @@ class ApiService {
         headers: headers,
         body: jsonEncode(booking.toJson()),
       );
-
       print(
           'Debug booking: Status = ${response.statusCode}, Body = ${response.body}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'booking': data};
@@ -240,25 +210,27 @@ class ApiService {
     }
   }
 
-  // Liste bookings pour client (par email String) (inchangé)
-  static Future<List<BookingModel>> getBookingsByClient(
+  // ✅ Fix : Liste bookings pour client (retourne List<Map> flat, pas BookingModel pour éviter nesting)
+  static Future<List<Map<String, dynamic>>> getBookingsByClient(
       String clientEmail) async {
     try {
       final token = await _getToken();
       final headers = {'Authorization': 'Bearer $token'};
-
       final encoded = Uri.encodeComponent(clientEmail);
       final uri = Uri.parse('$baseUrl/bookings/client/$encoded');
       final response = await http.get(uri, headers: headers);
-
+      // ✅ Fix : Print safe pour éviter RangeError (substring seulement si longueur >= 500)
+      final bodyPreview = response.body.length > 500
+          ? response.body.substring(0, 500) + '...'
+          : response.body;
       print(
-          'Debug bookings client: Status = ${response.statusCode}, Body = ${response.body}');
-
+          'Debug bookings client: Status = ${response.statusCode}, Body = $bodyPreview');
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
-        return data.map((json) => BookingModel.fromJson(json)).toList();
+        return data
+            .map((json) => Map<String, dynamic>.from(json))
+            .toList(); // Flat Map
       } else {
-        // Include response body to help diagnose backend 500
         throw Exception('Erreur: ${response.statusCode} - ${response.body}');
       }
     } catch (e) {
@@ -267,23 +239,26 @@ class ApiService {
     }
   }
 
-  // Liste bookings pour worker (par email String) (inchangé)
-  static Future<List<BookingModel>> getBookingsByWorker(
+  // ✅ Fix : Changé pour retourner List<Map<String, dynamic>> flat comme getBookingsByClient, pour cohérence et éviter nesting/erreurs de type
+  static Future<List<Map<String, dynamic>>> getBookingsByWorker(
       String workerEmail) async {
     try {
       final token = await _getToken();
       final headers = {'Authorization': 'Bearer $token'};
-
       final encoded = Uri.encodeComponent(workerEmail);
       final uri = Uri.parse('$baseUrl/bookings/worker/email/$encoded');
       final response = await http.get(uri, headers: headers);
-
+      // ✅ Fix : Print safe pour éviter RangeError (substring seulement si longueur >= 500)
+      final bodyPreview = response.body.length > 500
+          ? response.body.substring(0, 500) + '...'
+          : response.body;
       print(
-          'Debug bookings worker: Status = ${response.statusCode}, Body = ${response.body}');
-
+          'Debug bookings worker: Status = ${response.statusCode}, Body = $bodyPreview');
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
-        return data.map((json) => BookingModel.fromJson(json)).toList();
+        return data
+            .map((json) => Map<String, dynamic>.from(json))
+            .toList(); // Flat Map
       } else {
         throw Exception('Erreur: ${response.statusCode} - ${response.body}');
       }
@@ -293,47 +268,36 @@ class ApiService {
     }
   }
 
-  // Logout (inchangé)
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('jwt_token');
   }
 
-  // Upload photo profil (gère bytes pour web ou File pour mobile)
   static Future<Map<String, dynamic>> uploadProfileImage(
       String email, dynamic imageData) async {
     try {
       final token = await _getToken();
       if (token == null) return {'success': false, 'message': 'Reconnecte-toi'};
-
       final request = http.MultipartRequest(
           'POST', Uri.parse('$baseUrl/auth/upload-profile-image'));
       request.headers['Authorization'] = 'Bearer $token';
       request.fields['email'] = email;
-
       if (kIsWeb) {
         if (imageData != null) {
-          // imageData expected as Uint8List on web
           final bytes = imageData as Uint8List;
-          request.files.add(
-            http.MultipartFile.fromBytes('image', bytes,
-                filename: 'profile.jpg'),
-          );
+          request.files.add(http.MultipartFile.fromBytes('image', bytes,
+              filename: 'profile.jpg'));
         }
       } else {
         if (imageData != null) {
-          // imageData expected as File on mobile
           request.files.add(await http.MultipartFile.fromPath(
               'image', (imageData as File).path));
         }
       }
-
       final response = await request.send();
       final responseBody = await response.stream.bytesToString();
-
       print(
           'Debug upload profile: Status = ${response.statusCode}, Body = $responseBody');
-
       if (response.statusCode == 200) {
         String path = responseBody;
         final idx = responseBody.indexOf('/uploads');
@@ -357,7 +321,6 @@ class ApiService {
     }
   }
 
-  // Envoyer message texte (fix : /text pour JSON)
   static Future<Map<String, dynamic>> sendMessage(
       String senderId, String receiverId, String content) async {
     try {
@@ -369,14 +332,12 @@ class ApiService {
       final body = jsonEncode(
           {'senderId': senderId, 'receiverId': receiverId, 'content': content});
       final response = await http.post(
-        Uri.parse('$baseUrl/messages/text'), // ✅ Fix : /text pour JSON
+        Uri.parse('$baseUrl/messages/text'),
         headers: headers,
         body: body,
       );
-
       print(
           'Debug send message: Status = ${response.statusCode}, Body = ${response.body}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'message': data['message']};
@@ -392,29 +353,23 @@ class ApiService {
     }
   }
 
-  // Envoyer message avec image (multipart)
   static Future<Map<String, dynamic>> sendMessageWithImage(String senderId,
       String receiverId, String content, File imageFile) async {
     try {
       final token = await _getToken();
       if (token == null) return {'success': false, 'message': 'Reconnecte-toi'};
-
       final request =
           http.MultipartRequest('POST', Uri.parse('$baseUrl/messages'));
       request.headers['Authorization'] = 'Bearer $token';
       request.fields['senderId'] = senderId;
       request.fields['receiverId'] = receiverId;
-      request.fields['content'] =
-          content.isEmpty ? '' : content; // Texte optionnel
-      request.files.add(
-          await http.MultipartFile.fromPath('image', imageFile.path)); // Image
-
+      request.fields['content'] = content.isEmpty ? '' : content;
+      request.files
+          .add(await http.MultipartFile.fromPath('image', imageFile.path));
       final response = await request.send();
       final responseBody = await response.stream.bytesToString();
-
       print(
           'Debug send message with image: Status = ${response.statusCode}, Body = $responseBody');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(responseBody);
         return {'success': true, 'message': data['message']};
@@ -430,7 +385,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Conversation
   static Future<List<MessageModel>> getConversation(
       String userId, String otherId) async {
     try {
@@ -440,9 +394,7 @@ class ApiService {
         Uri.parse('$baseUrl/messages/conversation/$userId/$otherId'),
         headers: headers,
       );
-
       print('Debug get conversation: Status = ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         return data.map((json) => MessageModel.fromJson(json)).toList();
@@ -455,7 +407,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Unread messages
   static Future<List<MessageModel>> getUnreadMessages(String userId) async {
     try {
       final token = await _getToken();
@@ -464,9 +415,7 @@ class ApiService {
         Uri.parse('$baseUrl/messages/unread/$userId'),
         headers: headers,
       );
-
       print('Debug get unread: Status = ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         return data.map((json) => MessageModel.fromJson(json)).toList();
@@ -479,21 +428,18 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Marquer lu (fix headers PUT)
   static Future<Map<String, dynamic>> markAsRead(String messageId) async {
     try {
       final token = await _getToken();
       final headers = {
-        'Content-Type': 'application/json', // ✅ Fix : JSON pour PUT
+        'Content-Type': 'application/json',
         'Authorization': 'Bearer $token'
       };
       final response = await http.put(
         Uri.parse('$baseUrl/messages/$messageId/read'),
         headers: headers,
       );
-
       print('Debug mark read: Status = ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'message': data['success']};
@@ -509,7 +455,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Get all conversations (unique contacts)
   static Future<List<Map<String, dynamic>>> getAllConversations(
       String userId) async {
     try {
@@ -519,10 +464,8 @@ class ApiService {
         Uri.parse('$baseUrl/messages/conversations/$userId'),
         headers: headers,
       );
-
       print(
           'Debug get all conversations: Status = ${response.statusCode}, Body = ${response.body}');
-
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         return data.map((json) => Map<String, dynamic>.from(json)).toList();
@@ -535,7 +478,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Créer publication (texte seul)
   static Future<Map<String, dynamic>> createPublication(
       String authorId, String content) async {
     try {
@@ -547,10 +489,8 @@ class ApiService {
         headers: headers,
         body: body,
       );
-
       print(
           'Debug create publication: Status = ${response.statusCode}, Body = ${response.body}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'publication': data['publication']};
@@ -566,13 +506,11 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Créer publication avec image (multipart)
   static Future<Map<String, dynamic>> createPublicationWithImage(
       String authorId, String content, File? imageFile) async {
     try {
       final token = await _getToken();
       if (token == null) return {'success': false, 'message': 'Reconnecte-toi'};
-
       final request =
           http.MultipartRequest('POST', Uri.parse('$baseUrl/publications'));
       request.headers['Authorization'] = 'Bearer $token';
@@ -582,13 +520,10 @@ class ApiService {
         request.files
             .add(await http.MultipartFile.fromPath('image', imageFile.path));
       }
-
       final response = await request.send();
       final responseBody = await response.stream.bytesToString();
-
       print(
           'Debug create publication with image: Status = ${response.statusCode}, Body = $responseBody');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(responseBody);
         return {'success': true, 'publication': data['publication']};
@@ -604,7 +539,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Lister publications (récentes → anciennes)
   static Future<List<PublicationModel>> getAllPublications() async {
     try {
       final token = await _getToken();
@@ -613,9 +547,7 @@ class ApiService {
         Uri.parse('$baseUrl/publications'),
         headers: headers,
       );
-
       print('Debug get publications: Status = ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         return data.map((json) => PublicationModel.fromJson(json)).toList();
@@ -628,14 +560,12 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Like publication
   static Future<Map<String, dynamic>> likePublication(
       String publicationId, String userId) async {
     try {
       final token = await _getToken();
       final headers = {
-        'Content-Type':
-            'application/json', // ✅ Fix : Ajoute Content-Type pour PUT
+        'Content-Type': 'application/json',
         'Authorization': 'Bearer $token'
       };
       final response = await http.put(
@@ -643,9 +573,7 @@ class ApiService {
         headers: headers,
         body: jsonEncode({'userId': userId}),
       );
-
       print('Debug like publication: Status = ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'publication': data['publication']};
@@ -658,14 +586,12 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Ajouter commentaire
   static Future<Map<String, dynamic>> addComment(
       String publicationId, String userId, String comment) async {
     try {
       final token = await _getToken();
       final headers = {
-        'Content-Type':
-            'application/json', // ✅ Fix : Ajoute Content-Type pour POST
+        'Content-Type': 'application/json',
         'Authorization': 'Bearer $token'
       };
       final body = jsonEncode({'userId': userId, 'comment': comment});
@@ -674,9 +600,7 @@ class ApiService {
         headers: headers,
         body: body,
       );
-
       print('Debug add comment: Status = ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'publication': data['publication']};
@@ -689,7 +613,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Récupérer les commentaires d'une publication
   static Future<List<CommentModel>> getComments(String publicationId) async {
     try {
       final token = await _getToken();
@@ -698,9 +621,7 @@ class ApiService {
         Uri.parse('$baseUrl/publications/$publicationId/comments'),
         headers: headers,
       );
-
       print('Debug get comments: Status = ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         return data.map((json) => CommentModel.fromJson(json)).toList();
@@ -713,7 +634,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Lister publications par type
   static Future<List<PublicationModel>> getPublicationsByType(
       String type) async {
     try {
@@ -723,7 +643,6 @@ class ApiService {
         Uri.parse('$baseUrl/publications/type/$type'),
         headers: headers,
       );
-
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         return data.map((json) => PublicationModel.fromJson(json)).toList();
@@ -735,7 +654,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Postuler
   static Future<Map<String, dynamic>> postuler(
       String workerId, String publicationId) async {
     try {
@@ -748,10 +666,8 @@ class ApiService {
         headers: headers,
         body: body,
       );
-
       print(
           'Debug postuler: Status = ${response.statusCode}, Body = ${response.body}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'application': data['application']};
@@ -768,7 +684,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Check postulé
   static Future<Map<String, bool>> hasApplied(
       String workerId, String publicationId) async {
     try {
@@ -778,10 +693,8 @@ class ApiService {
         Uri.parse('$baseUrl/applications/check/$workerId/$publicationId'),
         headers: headers,
       );
-
       print(
           'Debug hasApplied: Status = ${response.statusCode}, Body = ${response.body}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'applied': data['applied'] ?? false};
@@ -794,7 +707,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Accepter résa
   static Future<Map<String, dynamic>> acceptBooking(String bookingId) async {
     try {
       final token = await _getToken();
@@ -803,9 +715,7 @@ class ApiService {
         Uri.parse('$baseUrl/bookings/$bookingId/accept'),
         headers: headers,
       );
-
       print('Debug accept booking: Status = ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'booking': data['booking']};
@@ -821,7 +731,6 @@ class ApiService {
     }
   }
 
-  // ✅ Nouveau : Rejeter résa
   static Future<Map<String, dynamic>> rejectBooking(String bookingId) async {
     try {
       final token = await _getToken();
@@ -830,9 +739,7 @@ class ApiService {
         Uri.parse('$baseUrl/bookings/$bookingId/reject'),
         headers: headers,
       );
-
       print('Debug reject booking: Status = ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'booking': data['booking']};
@@ -845,6 +752,65 @@ class ApiService {
     } catch (e) {
       print('Debug reject booking: Erreur = $e');
       return {'success': false, 'message': 'Erreur réseau: $e'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> addReview(
+      String workerId, String clientId, int stars, String comment) async {
+    try {
+      final token = await _getToken();
+      final headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token'
+      };
+      final body = jsonEncode({
+        'workerId': workerId,
+        'clientId': clientId,
+        'stars': stars,
+        'comment': comment,
+      });
+      final response = await http.post(
+        Uri.parse('$baseUrl/workers/$workerId/reviews'),
+        headers: headers,
+        body: body,
+      );
+      print(
+          'Debug add review: Status = ${response.statusCode}, Body = ${response.body}');
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return {'success': true, 'review': data['review']}; // Flat review
+      } else {
+        final errorBody = response.body.isNotEmpty
+            ? jsonDecode(response.body)
+            : {'message': 'Erreur serveur'};
+        throw Exception(
+            errorBody['message'] ?? 'Erreur: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('Debug add review: Erreur = $e');
+      throw Exception('Erreur réseau: $e');
+    }
+  }
+
+  static Future<List<ReviewModel>> getReviewsByWorker(String workerId) async {
+    try {
+      final token = await _getToken();
+      final headers = {'Authorization': 'Bearer $token'};
+      final response = await http.get(
+        Uri.parse('$baseUrl/workers/$workerId/reviews'),
+        headers: headers,
+      );
+      print(
+          'Debug get reviews: Status = ${response.statusCode}, Body = ${response.body}');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        return data.map((json) => ReviewModel.fromJson(json)).toList();
+      } else {
+        throw Exception('Erreur: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('Debug get reviews: Erreur = $e');
+      throw Exception('Erreur réseau: $e');
     }
   }
 }

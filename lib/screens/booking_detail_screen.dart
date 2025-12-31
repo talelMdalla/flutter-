@@ -5,7 +5,8 @@ import '../models/user_model.dart'; // Import pour user type
 import '../services/api_service.dart';
 
 class BookingDetailScreen extends StatefulWidget {
-  final BookingModel booking;
+  final Map<String, dynamic>
+      booking; // ✅ Fix : Prend Map flat (pas BookingModel pour éviter nesting)
   final UserModel user; // Required pour type
 
   const BookingDetailScreen({
@@ -21,7 +22,7 @@ class BookingDetailScreen extends StatefulWidget {
 class _BookingDetailScreenState extends State<BookingDetailScreen> {
   Future<void> _acceptBooking() async {
     try {
-      await ApiService.acceptBooking(widget.booking.id); // PUT /accept
+      await ApiService.acceptBooking(widget.booking['id']); // PUT /accept
       Navigator.pop(context); // Retour
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Réservation acceptée')),
@@ -35,7 +36,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
 
   Future<void> _rejectBooking() async {
     try {
-      await ApiService.rejectBooking(widget.booking.id); // PUT /reject
+      await ApiService.rejectBooking(widget.booking['id']); // PUT /reject
       Navigator.pop(context); // Retour
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Réservation refusée')),
@@ -47,17 +48,44 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     }
   }
 
+  String _getStatusLabel(String status) {
+    switch (status.toUpperCase()) {
+      case 'PENDING':
+        return 'En cours'; // "en cours"
+      case 'ACCEPTEE':
+        return 'Acceptée';
+      case 'REFUSEE':
+        return 'Annulée'; // "annulée"
+      default:
+        return status;
+    }
+  }
+
+  Color _getStatusColor(String status) {
+    switch (status.toUpperCase()) {
+      case 'PENDING':
+        return const Color(0xFFF59E0B); // Orange
+      case 'ACCEPTEE':
+        return const Color(0xFF10B981); // Vert
+      case 'REFUSEE':
+        return const Color(0xFFEF4444); // Rouge
+      default:
+        return Colors.grey;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isWorker = widget.user.type == 'WORKER';
-    final isPending = widget.booking.status.toLowerCase() == 'pending';
+    final isPending =
+        (widget.booking['status'] ?? '').toUpperCase() == 'PENDING';
     return Scaffold(
       appBar: AppBar(
         title: Text(isWorker && isPending
             ? 'Nouvelle Réservation'
             : 'Détails Réservation'),
         backgroundColor: AppColors.primary,
-        elevation: 0,
+        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -84,31 +112,39 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     if (isWorker) ...[
                       // Infos client pour worker
                       Text(
-                        'Client: ${widget.booking.clientPrenom} ${widget.booking.clientNom}',
+                        'Client: ${widget.booking['clientPrenom'] ?? ''} ${widget.booking['clientNom'] ?? ''}',
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                    ] else ...[
+                      // Infos worker pour client
+                      Text(
+                        'Worker: ${widget.booking['workerPrenom'] ?? ''} ${widget.booking['workerNom'] ?? ''}',
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
                     ],
-                    Text('Service: ${widget.booking.service}',
+                    Text('Service: ${widget.booking['service'] ?? ''}',
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
-                    Text('Catégorie: ${widget.booking.category}'),
-                    Text('Prix: ${widget.booking.price} DT'),
-                    Text('Date: ${widget.booking.date}'),
-                    Text('Heure: ${widget.booking.time}'),
-                    Text('Adresse: ${widget.booking.location}'),
+                    Text('Catégorie: ${widget.booking['category'] ?? ''}'),
+                    Text('Prix: ${widget.booking['price'] ?? 0} DT'),
+                    Text('Date: ${widget.booking['date'] ?? ''}'),
+                    Text('Heure: ${widget.booking['time'] ?? ''}'),
+                    Text('Adresse: ${widget.booking['location'] ?? ''}'),
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: widget.booking.statusColor,
+                        color: _getStatusColor(widget.booking['status'] ?? ''),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
-                        widget.booking.statusDisplay,
+                        _getStatusLabel(widget.booking['status'] ?? ''),
                         style:
                             const TextStyle(color: Colors.white, fontSize: 14),
                       ),
@@ -131,7 +167,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                           ElevatedButton.icon(
                             onPressed: _rejectBooking,
                             icon: const Icon(Icons.close, color: Colors.white),
-                            label: const Text('Refuser'),
+                            label: const Text('Annuler'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.red,
                               foregroundColor: Colors.white,

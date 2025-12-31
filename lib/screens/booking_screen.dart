@@ -4,7 +4,7 @@ import '../models/booking_model.dart';
 import '../services/api_service.dart';
 import '../models/user_model.dart';
 import '../models/worker_model.dart';
-import '../widgets/custom_button.dart';
+import '../widgets/custom_button.dart'; // Si custom_button.dart existe ; sinon, utilise ElevatedButton
 
 class BookingScreen extends StatefulWidget {
   final WorkerModel worker;
@@ -51,6 +51,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
     setState(() => _isLoading = true);
 
+    final double totalPrice = widget.worker.pricePerHour * 2; // 2h par défaut
     final booking = BookingModel(
       id: '',
       workerName: '${widget.worker.prenom} ${widget.worker.nom}',
@@ -59,8 +60,8 @@ class _BookingScreenState extends State<BookingScreen> {
       date: _selectedDate,
       time: _selectedTime.format(context),
       location: _location,
-      price: widget.worker.pricePerHour * 2, // Ex. 2h
-      status: 'PENDING',
+      price: totalPrice,
+      status: 'PENDING', // "en cours"
       clientId: int.parse(widget.user.id),
       workerId: int.parse(widget.worker.id),
     );
@@ -75,8 +76,8 @@ class _BookingScreenState extends State<BookingScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content:
-                  Text('Réservation créée ! ID: ${response['booking']['id']}')),
+              content: Text(
+                  'Réservation créée ! ID: ${response['booking']['id']} - Total: $totalPrice DT')),
         );
         Navigator.pop(context); // Retour Home
       }
@@ -181,11 +182,12 @@ class _BookingScreenState extends State<BookingScreen> {
             const SizedBox(height: 30),
             SizedBox(
               width: double.infinity,
-              child: CustomButton(
-                text: _isLoading ? 'Création...' : 'Confirmer Réservation',
-                onPressed: _createBooking,
-                isLoading: _isLoading,
-              ),
+              child: _isLoading
+                  ? const CircularProgressIndicator()
+                  : CustomButton(
+                      text: 'Confirmer Réservation',
+                      onPressed: _createBooking,
+                    ),
             ),
           ],
         ),

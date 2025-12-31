@@ -74,7 +74,8 @@ class _WorkerListScreenState extends State<WorkerListScreen> {
 
     switch (_sortBy) {
       case 'rating':
-        workers.sort((a, b) => b.rating.compareTo(a.rating));
+        workers.sort((a, b) => b.averageRating.compareTo(
+            a.averageRating)); // ✅ Fix : averageRating au lieu de rating
         break;
       case 'price':
         workers.sort((a, b) => a.pricePerHour.compareTo(b.pricePerHour));

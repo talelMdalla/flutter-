@@ -135,7 +135,8 @@ class WorkerCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          '${worker.rating} (${worker.reviewCount})',
+                          worker
+                              .ratingDisplay, // ✅ Fix : Utilise getter averageRating + reviewCount du model
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.textLight,
@@ -144,14 +145,15 @@ class WorkerCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      '${worker.pricePerHour} DT/heure',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
+                    // ✅ Fix : Efface prix horaire (commenté ou supprimé)
+                    // Text(
+                    //   '${worker.pricePerHour} DT/heure',
+                    //   style: const TextStyle(
+                    //     fontSize: 14,
+                    //     fontWeight: FontWeight.bold,
+                    //     color: AppColors.primary,
+                    //   ),
+                    // ),
                   ],
                 ),
               ),

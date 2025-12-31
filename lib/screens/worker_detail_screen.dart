@@ -3,16 +3,28 @@ import 'package:url_launcher/url_launcher.dart'; // Pour appel auto
 import '../utils/colors.dart';
 import '../models/worker_model.dart';
 import '../models/user_model.dart';
+import '../models/review_model.dart'; // ✅ Nouveau import pour reviews
 import '../services/api_service.dart';
-import 'booking_screen.dart'; // Nav pour réservation
+import 'booking_screen.dart'; // Nav pour réservation (assure-toi que le fichier s'appelle booking_screen.dart et classe BookingScreen)
 import 'chat_screen.dart'; // Nav pour chat
 
-class WorkerDetailScreen extends StatelessWidget {
+class WorkerDetailScreen extends StatefulWidget {
   final WorkerModel worker;
   final UserModel? user; // Client user (pour currentUserId)
 
   const WorkerDetailScreen({Key? key, required this.worker, this.user})
       : super(key: key);
+
+  @override
+  State<WorkerDetailScreen> createState() => _WorkerDetailScreenState();
+}
+
+class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
+  final TextEditingController _commentController = TextEditingController();
+  int _selectedStars = 0; // Étoiles sélectionnées (0-5)
+  bool _isSubmitting = false;
+  List<ReviewModel> _reviews = []; // Liste reviews
+  bool _reviewsLoading = true;
 
   // Appel auto (direct launch)
   Future<void> _callWorker(String phone) async {
@@ -35,20 +47,92 @@ class WorkerDetailScreen extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (_) => ChatScreen(
-          currentUserId: user?.id ?? '19', // ✅ Fix : currentUserId du client
-          otherUserId: worker.user.id, // Worker ID
-          otherUserName: '${worker.prenom} ${worker.nom}',
-          otherProfileImage: worker.profileImage ?? '', // ✅ Fix : Photo worker
+          currentUserId:
+              widget.user?.id ?? '19', // ✅ Fix : currentUserId du client
+          otherUserId: widget.worker.user.id, // Worker ID
+          otherUserName: '${widget.worker.prenom} ${widget.worker.nom}',
+          otherProfileImage:
+              widget.worker.profileImage ?? '', // ✅ Fix : Photo worker
         ),
       ),
     );
+  }
+
+  // Nav vers BookingScreen (fix import/class name)
+  void _navigateToBooking() {
+    if (widget.user != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BookingScreen(
+            // ✅ Fix : BookingScreen (assure import correct)
+            worker: widget.worker,
+            user: widget.user!,
+          ),
+        ),
+      );
+    }
+  }
+
+  // ✅ Nouveau : Load reviews au init
+  @override
+  void initState() {
+    super.initState();
+    _loadReviews();
+  }
+
+  Future<void> _loadReviews() async {
+    try {
+      setState(() => _reviewsLoading = true);
+      _reviews = await ApiService.getReviewsByWorker(
+          widget.worker.id); // Fetch reviews
+      setState(() => _reviewsLoading = false);
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur chargement avis: $e')),
+      );
+      setState(() => _reviewsLoading = false);
+    }
+  }
+
+  // ✅ Nouveau : Submit review (étoiles + comment)
+  Future<void> _submitReview() async {
+    if (_selectedStars == 0 || _commentController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content:
+                Text('Sélectionnez des étoiles et ajoutez un commentaire.')),
+      );
+      return;
+    }
+    setState(() => _isSubmitting = true);
+    try {
+      await ApiService.addReview(
+        widget.worker.id, // Worker ID
+        widget.user!.id, // Client ID
+        _selectedStars,
+        _commentController.text.trim(),
+      );
+      _commentController.clear();
+      _selectedStars = 0; // Reset form
+      _loadReviews(); // Refresh liste
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Avis ajouté !')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur envoi avis: $e')),
+      );
+    } finally {
+      setState(() => _isSubmitting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('${worker.prenom} ${worker.nom}'),
+        title: Text('${widget.worker.prenom} ${widget.worker.nom}'),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
       ),
@@ -63,16 +147,17 @@ class WorkerDetailScreen extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 60,
-                    backgroundImage: worker.profileImage != null &&
-                            worker.profileImage!.isNotEmpty
-                        ? NetworkImage(ApiService.fileUrl(worker.profileImage))
+                    backgroundImage: widget.worker.profileImage != null &&
+                            widget.worker.profileImage!.isNotEmpty
+                        ? NetworkImage(
+                            ApiService.fileUrl(widget.worker.profileImage))
                         : null,
                     backgroundColor: AppColors.primary.withOpacity(0.1),
-                    child: worker.profileImage == null ||
-                            worker.profileImage!.isEmpty
+                    child: widget.worker.profileImage == null ||
+                            widget.worker.profileImage!.isEmpty
                         ? Text(
-                            worker.nom.isNotEmpty
-                                ? worker.nom[0].toUpperCase()
+                            widget.worker.nom.isNotEmpty
+                                ? widget.worker.nom[0].toUpperCase()
                                 : 'W',
                             style: const TextStyle(
                                 fontSize: 40,
@@ -81,7 +166,7 @@ class WorkerDetailScreen extends StatelessWidget {
                           )
                         : null,
                   ),
-                  if (worker.isAvailable)
+                  if (widget.worker.isAvailable)
                     Positioned(
                       bottom: 0,
                       right: 0,
@@ -99,28 +184,28 @@ class WorkerDetailScreen extends StatelessWidget {
             const SizedBox(height: 16),
             Center(
               child: Text(
-                '${worker.prenom} ${worker.nom}',
+                '${widget.worker.prenom} ${widget.worker.nom}',
                 style:
                     const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               ),
             ),
             Center(
               child: Text(
-                worker.category,
+                widget.worker.category,
                 style:
                     const TextStyle(fontSize: 16, color: AppColors.textLight),
               ),
             ),
             const SizedBox(height: 20),
 
-            // Étoiles + avis
+            // Étoiles + avis (déjà présent, utilise averageRating/reviewCount)
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 ...List.generate(
                     5,
                     (index) => Icon(
-                          index < worker.rating.floor()
+                          index < widget.worker.averageRating.floor()
                               ? Icons.star
                               : Icons.star_border,
                           color: AppColors.star,
@@ -128,32 +213,11 @@ class WorkerDetailScreen extends StatelessWidget {
                         )),
                 const SizedBox(width: 8),
                 Text(
-                  '${worker.rating.toStringAsFixed(1)} (${worker.reviewCount} avis)',
+                  widget.worker.ratingDisplay, // ✅ Utilise getter du model
                   style: const TextStyle(
                       fontSize: 14, fontWeight: FontWeight.bold),
                 ),
               ],
-            ),
-            const SizedBox(height: 20),
-
-            // Prix
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Prix horaire', style: TextStyle(fontSize: 16)),
-                    Text(
-                      '${worker.pricePerHour.toStringAsFixed(0)} DT/h',
-                      style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary),
-                    ),
-                  ],
-                ),
-              ),
             ),
             const SizedBox(height: 20),
 
@@ -169,7 +233,7 @@ class WorkerDetailScreen extends StatelessWidget {
                             fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     Text(
-                      worker.description,
+                      widget.worker.description,
                       style: const TextStyle(fontSize: 14, height: 1.5),
                     ),
                   ],
@@ -192,21 +256,21 @@ class WorkerDetailScreen extends StatelessWidget {
                     ListTile(
                       leading:
                           const Icon(Icons.phone, color: AppColors.primary),
-                      title: Text(worker.phone),
+                      title: Text(widget.worker.phone),
                       onTap: () => _callWorker(
-                          worker.phone), // ✅ Clic → Direct app téléphone
+                          widget.worker.phone), // ✅ Clic → Direct app téléphone
                     ),
                     ListTile(
                       leading:
                           const Icon(Icons.email, color: AppColors.primary),
-                      title: Text(worker.email),
-                      onTap: () => _emailWorker(worker.email),
+                      title: Text(widget.worker.email),
+                      onTap: () => _emailWorker(widget.worker.email),
                     ),
                     ListTile(
                       leading: const Icon(Icons.location_on,
                           color: AppColors.primary),
-                      title: Text(worker.governorate),
-                      subtitle: Text(worker.location),
+                      title: Text(widget.worker.governorate),
+                      subtitle: Text(widget.worker.location),
                     ),
                   ],
                 ),
@@ -214,18 +278,13 @@ class WorkerDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 30),
 
-            // Bouton Créer Réservation
-            if (user != null && worker.isAvailable)
+            // Bouton Créer Réservation (fix nav)
+            if (widget.user != null && widget.worker.isAvailable)
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          BookingScreen(worker: worker, user: user!),
-                    ),
-                  ),
+                  onPressed:
+                      _navigateToBooking, // ✅ Fix : Call méthode nav (pas direct)
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
@@ -238,7 +297,7 @@ class WorkerDetailScreen extends StatelessWidget {
                           TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
               ),
-            if (!worker.isAvailable)
+            if (!widget.worker.isAvailable)
               const SizedBox(
                 width: double.infinity,
                 child: Card(
@@ -253,7 +312,7 @@ class WorkerDetailScreen extends StatelessWidget {
               ),
             const SizedBox(height: 16),
 
-            // ✅ Nouveau : Bouton Envoyer Message (comme Facebook)
+            // Bouton Envoyer Message
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -269,6 +328,158 @@ class WorkerDetailScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 24),
+
+            // ✅ Nouveau : Formulaire Ajouter Avis (étoiles + commentaire) - Seulement si connecté
+            if (widget.user != null) ...[
+              const Text(
+                'Laisser un Avis',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+
+              // Sélection étoiles (0-5)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                    5,
+                    (index) => GestureDetector(
+                          onTap: () =>
+                              setState(() => _selectedStars = index + 1),
+                          child: Icon(
+                            index < _selectedStars
+                                ? Icons.star
+                                : Icons.star_border,
+                            color: AppColors.star,
+                            size: 32,
+                          ),
+                        )),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Note: $_selectedStars / 5',
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+
+              // Textarea commentaire
+              TextField(
+                controller: _commentController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: 'Décrivez votre opinion sur ce worker...',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Bouton Submit
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _isSubmitting ? null : _submitReview,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  child: _isSubmitting
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text('Envoyer Avis',
+                          style: TextStyle(fontSize: 16)),
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+
+            // ✅ Nouveau : Liste Avis Existants
+            const Text(
+              'Avis des Clients',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            if (_reviewsLoading)
+              const Center(child: CircularProgressIndicator())
+            else if (_reviews.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Aucun avis pour l\'instant'),
+              )
+            else
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _reviews.length,
+                itemBuilder: (context, index) {
+                  final review = _reviews[index];
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Header : Nom client + étoiles + date (flat)
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundImage:
+                                    review.clientProfileImage?.isNotEmpty ==
+                                            true
+                                        ? NetworkImage(ApiService.fileUrl(
+                                            review.clientProfileImage))
+                                        : null,
+                                child: review.clientProfileImage?.isEmpty ==
+                                        true
+                                    ? Text(
+                                        '${review.clientNom[0]}${review.clientPrenom.isNotEmpty ? review.clientPrenom[0] : ''}'
+                                            .toUpperCase())
+                                    : null,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${review.clientPrenom} ${review.clientNom}', // ✅ Fix : Flat clientNom/prenom
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold),
+                                    ),
+                                    Row(
+                                      children: List.generate(
+                                        5,
+                                        (i) => Icon(
+                                          i < review.stars
+                                              ? Icons.star
+                                              : Icons.star_border,
+                                          color: Colors.amber,
+                                          size: 16,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      review.createdAt,
+                                      style: const TextStyle(
+                                          fontSize: 12, color: Colors.grey),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          // Commentaire
+                          Text(review.comment),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
           ],
         ),
       ),
